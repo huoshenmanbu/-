@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ item.description }} · 演算{% endblock %}
+{% block body %}
+<a href="{{ url_for('home') }}">返回回款台账</a>
+<h1>{{ item.description }}</h1>
+<p class="intro">{{ item.reference }} · {{ item.deadline }} 截止 · 考核金额 ¥{{ item.target|yuan }}</p>
+<div class="layout">
+  <section class="card">
+    <h2>首次卦盘</h2>
+    <p>{{ reading.cast_at|replace("T", " ") }}</p>
+    <p><strong>{{ reading.chart.ben.name }}</strong> → {{ reading.chart.bian.name }}</p>
+    <p>月建 {{ reading.chart.month_branch }} · 日辰 {{ reading.chart.day.gan_zhi }} · 旬空 {{ reading.chart.kong_wang|join('、') }}</p>
+    <div class="scroll"><table>
+      <thead><tr><th>爻位</th><th>阴阳</th><th>纳甲</th><th>六亲</th><th>六神</th><th>世应</th><th>动变</th></tr></thead>
+      <tbody>{% for yao in reading.chart.yaos|reverse %}<tr>
+        <td>{{ yao.position_name }}</td><td><span class="line {{ 'yang' if yao.is_yang else 'yin' }}" aria-label="{{ '阳' if yao.is_yang else '阴' }}"></span></td>
+        <td>{{ yao.na_jia }}</td><td>{{ yao.relative }}</td><td>{{ yao.god }}</td>
+        <td>{{ '世' if yao.is_shi else ('应' if yao.is_ying else '—') }}</td>
+        <td>{{ ('动 → ' ~ yao.bian.na_jia) if yao.moving else '—' }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <h2>白话解卦</h2>
+    <p><strong>按期足额到账 · {{ reading.forecast }}</strong></p>
+    <p>{{ reading.forecast_reason }}</p>
+    {% if reading.boundary %}<p class="alert">起卦接近交节，月建可能受历法误差影响，暂不展示分档。</p>
+    {% else %}<p>一般求财分档 · {{ reading.level }}</p>{% endif %}
+    <p>{{ reading.reason }}
+    {% if reading.yong %}用神为第 {{ reading.yong.position }} 爻对应的{{ reading.yong.relative }}（{{ reading.yong.na_jia }}）。{% endif %}</p>
+    {% for label, sign in [('支持', '+'), ('阻碍', '-'), ('其他依据', '0')] %}
+    {% set factors = reading.factors|selectattr('sign', 'equalto', sign)|list %}
+    {% if factors %}<h3>{{ label }}</h3><ul>{% for factor in factors %}<li>{{ factor.text }}</li>{% endfor %}</ul>{% endif %}
+    {% endfor %}
+    <small>依据来自玄镜易六爻判断规则 · {{ reading.version }}</small>
+  </section>
+</div>
+<section class="card">
+  <h2>到期复盘</h2>
+  {% if item.received is not none %}<p>{{ status }} · 截至期限累计到账 ¥{{ item.received|yuan }}</p>
+  {% elif status == '未到期' %}<p>请在截止日结束后填写实际到账金额。</p>
+  {% else %}
+  <form method="post" action="{{ url_for('record_outcome', reference=item.reference) }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <label>截至截止日累计到账（元）<input name="received" inputmode="decimal" placeholder="未到账填 0" required></label>
+    <button>确认复盘结果</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

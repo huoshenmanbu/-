@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}回款 · 演算{% endblock %}
+{% block body %}
+<h1>回款解卦</h1>
+<p class="intro">用三枚铜钱起六爻，查看求财判断依据，并在截止日后记录实际到账。</p>
+<div class="layout">
+  <section class="card">
+    <h2>新建回款记录</h2>
+    <form method="post" action="{{ url_for('cast_receivable') }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <label>回款编号<input name="reference" maxlength="50" pattern="[A-Za-z0-9_\-]{1,50}" required aria-describedby="ref-help"></label>
+      <small id="ref-help">可用发票号。重复编号会打开首次记录。</small>
+      <label>事项<input name="description" maxlength="200" placeholder="例如：项目尾款" required></label>
+      <label>考核金额（元）<input name="target" inputmode="decimal" placeholder="例如：12000.00" required></label>
+      <label>截止日（北京时间）<input name="deadline" type="date" min="{{ today }}" required></label>
+      <button>起卦并留档</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>回款台账</h2>
+    {% if items %}
+    <p><small>按期足额到账预测 · 已留档 {{ items|length }} · 弃判 {{ items|length }} · 命中率待有方向判断后计算</small></p>
+    <dl class="stats">
+      {% for label, count in counts.items() %}<div><dt>{{ label }}</dt><dd>{{ count }}</dd></div>{% endfor %}
+    </dl>
+    <div class="scroll"><table>
+      <thead><tr><th>事项</th><th>截止日</th><th>反馈</th></tr></thead>
+      <tbody>{% for item in items %}<tr>
+        <td><a href="{{ url_for('detail', reference=item.reference) }}">{{ item.description }}</a><small>{{ item.reference }}</small></td>
+        <td>{{ item.deadline }}</td><td>{{ item.status }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p>起一卦后，首次判断和复盘结果会出现在这里。</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

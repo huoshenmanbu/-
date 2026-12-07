@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}市场实验 · 演算{% endblock %}
+{% block body %}
+<h1>中证 500 市场实验</h1>
+<p class="intro">比较卦象与 20 日均线同向、反向时，均线判断未来 5 个交易日涨跌的表现。</p>
+<div class="layout">
+  <section class="card">
+    <h2>导入日线</h2>
+    <p>UTF-8 CSV，表头 <code>date,close</code>。首次起卦前导入至少连续 20 个交易日，之后按交易日追加收盘价。</p>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('prices_upload') }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <label>收盘价文件<input name="prices" type="file" accept=".csv,text/csv" required></label>
+      <label class="check"><input type="checkbox" name="confirmed" value="yes" required>我已核对来源和交易日完整性</label>
+      <button>导入收盘价</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>记录当日卦象</h2>
+    <p>最新日线 · {{ latest or '待导入' }}</p>
+    <p>北京时间 15:00 后记录。首次记录确定取样起点，之后每隔 5 个交易日取样。错过的日期保留为空。</p>
+    <details><summary>查看预设判断规则</summary>
+      <p>均线以收盘价高于或低于 20 日均线判涨跌，相等时弃判。卦象实验将大吉、吉、平吉映射为涨，凶、大凶映射为跌，平或接近交节时弃判。以第 5 个后续交易日收盘价核对。映射是实验假设。</p>
+    </details>
+    <form method="post" action="{{ url_for('observe') }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button {% if latest != today %}disabled{% endif %}>起卦并留档</button>
+    </form>
+  </section>
+</div>
+<section class="card">
+  <h2>结果对照</h2>
+  <p>待结算 {{ summary[1] }} · 平盘 {{ summary[2] }} · 已出涨跌结果但有弃判 {{ summary[3] }} · 错过取样 {{ missed|length }}</p>
+  {% if missed %}<details><summary>错过的日期</summary><p>{{ missed|join('、') }}</p></details>{% endif %}
+  <div class="scroll"><table>
+    <thead><tr><th>样本</th><th>数量</th><th>均线命中</th><th>卦象命中</th><th>始终猜涨命中</th></tr></thead>
+    <tbody>{% for name, size, trend, signal, always in summary[0] %}<tr>
+      <td>{{ name }}</td><td>{{ size }}</td>
+      {% for hits in (trend, signal, always) %}<td>{{ (hits ~ '/' ~ size) if size else '—' }}</td>{% endfor %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p><small>全样本列以全部涨跌样本为分母，弃判不会增加命中数。同向、反向两组仅含双方都有方向的样本。</small></p>
+</section>
+<section class="card">
+  <div class="heading"><h2>逐笔记录</h2><a href="{{ url_for('market_export') }}">导出 CSV</a></div>
+  {% if rows %}<div class="scroll"><table>
+    <thead><tr><th>起卦交易日</th><th>收盘</th><th>20 日均线</th><th>均线</th><th>卦象</th><th>核对日</th><th>实际</th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td>{{ row.day }}</td><td>{{ row.close }}</td><td>{{ row.sma }}</td><td>{{ row.trend }}</td>
+      <td>{{ row.signal }}</td><td>{{ row.settle_day or '—' }}</td><td>{{ row.actual or '待结算' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>{% else %}<p>首次留档后，逐笔结果会显示在这里。</p>{% endif %}
+</section>
+{% endblock %}
